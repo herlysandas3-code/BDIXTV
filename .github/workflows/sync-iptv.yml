@@ -17,18 +17,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download latest IPTV playlist
+      - name: Download IPTV playlist
         run: |
-          curl -fLsS --retry 3 \
-            "https://raw.githubusercontent.com/herlysandas3-code/BDIXTV/refs/heads/main/IPTV.m3u" \
-            -o IPTV.m3u
+          URL="https://raw.githubusercontent.com/herlysandas3-code/BDIXTV/refs/heads/main/IPTV.m3u"
 
-          if ! grep -q "#EXTM3U" IPTV.m3u; then
-            echo "Invalid IPTV playlist!"
+          curl -fLsS --retry 3 "$URL" -o IPTV.m3u
+
+          echo "Downloaded file information:"
+          wc -c IPTV.m3u
+          head -n 10 IPTV.m3u
+
+          if [ ! -s IPTV.m3u ]; then
+            echo "ERROR: Downloaded file is empty."
             exit 1
           fi
 
-      - name: Update repository
+          if grep -Eiq "<!DOCTYPE html|<html|404: Not Found" IPTV.m3u; then
+            echo "ERROR: Downloaded content is an error page."
+            exit 1
+          fi
+
+          if ! grep -Eq '#EXTM3U|#EXTINF|https?://' IPTV.m3u; then
+            echo "ERROR: No recognizable M3U playlist content."
+            exit 1
+          fi
+
+          echo "Playlist validation successful."
+
+      - name: Commit and push changes
         run: |
           if git diff --quiet -- IPTV.m3u; then
             echo "No changes detected."

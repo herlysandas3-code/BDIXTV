@@ -14,40 +14,39 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout destination repository
         uses: actions/checkout@v4
 
-      - name: Download IPTV playlist
+      - name: Download source IPTV playlist
         run: |
-          URL="https://raw.githubusercontent.com/herlysandas3-code/BDIXTV/refs/heads/main/IPTV.m3u"
+          SOURCE_URL="https://raw.githubusercontent.com/saeidrahmanbd/BDIX-IPTV/refs/heads/main/IPTV-Playlist.m3u"
 
-          curl -fLsS --retry 3 "$URL" -o IPTV.m3u
+          curl -fLsS --retry 3 "$SOURCE_URL" -o IPTV.m3u
 
-          echo "Downloaded file information:"
+          echo "Downloaded playlist size:"
           wc -c IPTV.m3u
-          head -n 10 IPTV.m3u
 
           if [ ! -s IPTV.m3u ]; then
-            echo "ERROR: Downloaded file is empty."
+            echo "ERROR: Playlist is empty!"
             exit 1
           fi
 
-          if grep -Eiq "<!DOCTYPE html|<html|404: Not Found" IPTV.m3u; then
-            echo "ERROR: Downloaded content is an error page."
+          if ! grep -q '^#EXTINF:' IPTV.m3u; then
+            echo "ERROR: No IPTV channel entries found!"
             exit 1
           fi
 
-          if ! grep -Eq '#EXTM3U|#EXTINF|https?://' IPTV.m3u; then
-            echo "ERROR: No recognizable M3U playlist content."
+          if ! grep -Eq '^https?://' IPTV.m3u; then
+            echo "ERROR: No channel stream URLs found!"
             exit 1
           fi
 
-          echo "Playlist validation successful."
+          echo "Playlist validation successful!"
 
       - name: Commit and push changes
         run: |
           if git diff --quiet -- IPTV.m3u; then
-            echo "No changes detected."
+            echo "No playlist changes detected."
             exit 0
           fi
 
@@ -55,5 +54,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add IPTV.m3u
-          git commit -m "Auto update IPTV playlist"
+          git commit -m "Auto sync IPTV playlist"
           git push
